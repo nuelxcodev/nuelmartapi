@@ -1,6 +1,12 @@
-const { hasher, checkexpiredOTP } = require("../utils/bcryptfunctions");
+const {
+  hasher,
+  checkexpiredOTP,
+  comparer,
+} = require("../utils/bcryptfunctions");
 const { sendMail } = require("../utils/mailer");
 const OTP = require("../schemas/otpschema");
+const User = require("../schemas/user");
+const jwt = require("jsonwebtoken");
 
 // OTP generator
 async function OTPgenerator() {
@@ -12,18 +18,16 @@ async function OTPgenerator() {
 }
 
 // send OTP
-async function sendOTP({ email, subject, message, duration = 2 }) {
+async function sendOTP({ email, subject, message, duration = 2, username }) {
   try {
-    if (!email && subject && message) {
-      throw Error("please enter values email, subject, message");
+    // Validate inputs
+    if (!(email && subject && message)) {
+      throw new Error("Please provide values for email, subject, and message.");
     }
 
-    await OTP.deleteMany({ email });
-
-    // this will call the generate function and generate new otp
+    // Generate a new OTP
     const generatedOTP = await OTPgenerator();
-
-    const mailoptions = {
+    const mailOptions = {
       from: process.env.MAILER_EMAIL,
       to: email,
       subject,
@@ -32,50 +36,17 @@ async function sendOTP({ email, subject, message, duration = 2 }) {
         <html>
         <head>
           <style>
-            body {
-              font-family: Arial, sans-serif;
-              background-color: #f9f9f9;
-              margin: 0;
-              padding: 0;
-            }
-            .email-container {
-              width: 100%;
-              max-width: 800px;
-              background-color: #ffffff
-              overflow: hidden;
-            }
-            .header {
-              text-align: center;
-              background-color:rgb(184, 5, 151) ;
-              color: white;
-              padding: 20px;
-              font-size: 24px;
-              font-weight: bold;
-            }
-            .content {
-              padding: 20px;
-              text-align: center;
-              color: #333333;
-            }
-            .otp {
-              font-size: 36px;
-              font-weight: bold;
-              color: #e63946;
-              margin: 20px 0;
-            }
-            .footer {
-              margin-top: 20px;
-              text-align: center;
-              font-size: 14px;
-              color: #888888;
-            }
+            body { font-family: Arial, sans-serif; background-color: #f9f9f9; margin: 0; padding: 0; }
+            .email-container { width: 100%; max-width: 800px; background-color: #ffffff; overflow: hidden; }
+            .header { text-align: center; background-color: rgb(184, 5, 151); color: white; padding: 20px; font-size: 24px; font-weight: bold; }
+            .content { padding: 20px; text-align: center; color: #333333; }
+            .otp { font-size: 36px; font-weight: bold; color: #e63946; margin: 20px 0; }
+            .footer { margin-top: 20px; text-align: center; font-size: 14px; color: #888888; }
           </style>
         </head>
         <body>
           <div class="email-container">
-            <div class="header">
-              Your OTP Verification Code
-            </div>
+            <div class="header">Your OTP Verification Code</div>
             <div class="content">
               <p>${message}</p>
               <div class="otp">${generatedOTP}</div>
@@ -84,7 +55,7 @@ async function sendOTP({ email, subject, message, duration = 2 }) {
               </p>
             </div>
             <div class="footer">
-              &copy; ${new Date().getFullYear()} nuelmart.com . All rights reserved.
+              &copy; ${new Date().getFullYear()} nuelmart.com. All rights reserved.
             </div>
           </div>
         </body>
@@ -92,18 +63,35 @@ async function sendOTP({ email, subject, message, duration = 2 }) {
       `,
     };
 
-    await sendMail(mailoptions);
+    // Check for existing OTP
+    const existingOTP = await OTP.findOne({ email });
+    if (existingOTP) {
+      const isExpired = checkexpiredOTP(existingOTP); // Ensure this function is implemented properly
+      if (!isExpired) {
+        throw new Error("An active OTP already exists for this email.");
+      }
+      // Delete expired OTPs
+      await OTP.deleteMany({ email });
+      return;
+    }
 
-    const hash = await hasher(generatedOTP.toString());
-
-    OTP.create({
+    // Send email and save new OTP
+    await sendMail(mailOptions);
+    const hashedOTP = await hasher(generatedOTP.toString());
+    await OTP.create({
       email,
-      otp: hash,
+      otp: hashedOTP,
       createdAt: Date.now(),
-      expiresAt: Date.now() + 60000 * +duration,
+      expiresAt: Date.now() + 60000 * duration,
     });
+
+    return {
+      success: true,
+      message: "OTP sent successfully. Please check your email.",
+    };
   } catch (error) {
-    throw error;
+    console.error("sendOTP Error:", error.message || error);
+    throw new Error(error.message || "Failed to send OTP.");
   }
 }
 

@@ -8,70 +8,95 @@ const {
 const { sendOTP } = require("./opt.js");
 const user = require("../schemas/user");
 
+
 async function register(req, res) {
   const { username, email, password } = req.body;
 
   // Check if all fields are provided
   if (!(username && email && password)) {
-    res.status(500).json({
+    return res.status(400).json({
       success: false,
-      message: "Missing credentials. Please input them to continue.",
+      message: "Missing credentials. Please provide all required fields.",
     });
-    return;
   }
 
   try {
-    const unUsedOtp_found = OTP.findOne({ email });
     // Check if the user already exists
     const existingUser = await User.findOne({ email });
+
     if (existingUser) {
       if (!existingUser.token) {
-        if (unUsedOtp_found) {
-          const expired = checkexpiredOTP(unUsedOtp_found);
-          if (!expired) {
-            res.status(400).json({
-              message: "please check your email for an OTP",
-              otpsent: true,
-              email
-            });
-            return;
-          }
-          await sendOTP({
+        // Generate and send a new OTP for account verification
+        try {
+          const sent = await sendOTP({
             email,
-            message: `hello ${username},\n\nyour new One-Time Password (OTP) is :`,
-            subject: "verification code",
+            message: `Dear ${existingUser.username},\n\nYour One-Time Password (OTP) is:`,
+            subject: "Account Verification",
+            username,
           });
-          res.status(400).json({
-            message: `new OTP has been sent to ${email} please check your email `,
-            otpsent: true,
-            email
+          if (sent) {
+            return res.status(200).json({
+              success: true,
+              message:
+                "A new OTP has been sent to your email. Please check your email to verify your account.",
+              nextStep: "Verify Account",
+              email,
+            });
+          } else {
+            return res.status(500).json({
+              success: false,
+              message: "Failed to send OTP. Please try again later.",
+            });
+          }
+        } catch (error) {
+          return res.status(500).json({
+            success: false,
+            message: "Failed to send OTP. Please try again later.",
           });
-          return;
         }
+      } else {
+        return res.status(409).json({
+          success: false,
+          message: "User already exists. Please log in.",
+        });
       }
     }
+
+    // Create a new user
     const hashedPassword = await hasher(password);
-    const new_user = new User({
+    const newUser = new User({
       username,
       email,
       password: hashedPassword,
     });
-    await new_user.save();
 
-    await sendOTP({
+    // Save user to the database
+    await newUser.save();
+
+    // Send OTP to the new user
+    const sent = await sendOTP({
       email,
-      message: `Dear ${username},\n\nThank you for using NUELMAT. To proceed, please use the One-Time Password (OTP) below:`,
-      subject: "OTP verification",
+      message: `Dear ${username},\n\nThank you for using our service. Please verify your account using the One-Time Password (OTP) below:`,
+      subject: "Account Verification",
     });
-    res.status(200).json({
-      success: true,
-      message: `Please enter the OTP sent to your email address (${email}).`,
-      nextStep: "Enter OTP",
-    });
-    return;
+    if (sent) {
+      return res.status(201).json({
+        success: true,
+        message: "Please enter the OTP sent to your email to continue.",
+        nextStep: "Enter OTP",
+        email,
+      });
+    } else {
+      // Handle case where OTP was not successfully sent
+      return res.status(500).json({
+        success: false,
+        message: "Failed to send OTP. Please try again later.",
+      });
+    }
   } catch (error) {
-    console.error(error);
-    res.status(500).json({
+    console.error("Registration Error:", error);
+
+    return res.status(500).json({
       success: false,
       message: "An error occurred during registration. Please try again later.",
     });
@@ -101,12 +126,13 @@ async function login(req, res) {
           console.log("delected");
         }
       })
-      .catch((error) =>
+      .catch((error) => {
         res.status(400).json({
           massege: "error occurred",
           error,
-        })
-      );
+        });
+        return;
+      });
   } catch (error) {
     res.status(500).json({
       success: false,

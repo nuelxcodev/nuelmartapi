@@ -1,4 +1,4 @@
-const Stripe = require('stripe');
+const Stripe = require("stripe");
 
 async function checkOutItems(req, res) {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -14,7 +14,7 @@ async function checkOutItems(req, res) {
     const { amount, email } = req.body;
 
     // Validate inputs
-    if (typeof amount !== 'number' || amount <= 0) {
+    if (typeof amount !== "number" || amount <= 0) {
       return res.status(400).json({
         message: "Invalid amount",
       });
@@ -25,16 +25,13 @@ async function checkOutItems(req, res) {
         message: "Invalid email",
       });
     }
-
     const paymentIntent = await stripe.paymentIntents.create({
       amount: amount * 100, // Convert to cents
       currency: "usd", // Change currency if needed
       payment_method_types: ["card"],
       metadata: { email }, // Store email in metadata
     });
-
     res.status(200).send({
-      message: "Order has been placed successfully",
       clientSecret: paymentIntent.client_secret,
     });
   } catch (error) {
@@ -46,4 +43,10 @@ async function checkOutItems(req, res) {
   }
 }
 
-module.exports = { checkOutItems };
+// this function will save and send a message to the users email
+async function checkoutSuccessuful(req, res){
+  const { email, amount, address } = req.body
+
+}
+
+module.exports = { checkOutItems, checkoutSuccessuful };

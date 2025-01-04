@@ -1,4 +1,4 @@
-const bcrypt = require("bcrypt");  // CommonJS style import
+const bcrypt = require("bcrypt");  
 
 async function hasher(value) {
   try {

@@ -11,10 +11,10 @@ const transporter = nodemailer.createTransport({
     pass: process.env.MAILER_PASSWORD,
   },
   tls: {
-    rejectUnauthorized: false, // Accept self-signed certificates
+    rejectUnauthorized: false, 
   },
 });
-// Verify the transporter connection
+
 transporter.verify((error, success) => {
   if (error) {
     console.error("Error verifying transporter:", error);

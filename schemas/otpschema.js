@@ -4,8 +4,7 @@ const { Schema } = require("mongoose");
 const OTPschema = new Schema({
   email: {
     type: mongoose.SchemaTypes.String,
-    required: true,
-    unique: true,
+    required: true, // Still required but not unique
   },
   otp: {
     type: mongoose.SchemaTypes.String,
@@ -16,4 +15,3 @@ const OTPschema = new Schema({
 });
 
 module.exports = mongoose.model("OTP", OTPschema);
-
