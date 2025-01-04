@@ -161,23 +161,18 @@ async function resendotp(req, res) {
   try {
     const sent = await sendOTP({
       email,
-      message: `Dear ${existingUser.username},\n\nYour One-Time Password (OTP) is:`,
+      message: `Dear ${email},\n\nYour One-Time Password (OTP) is:`,
       subject: "Account Verification",
-      username,
     });
     if (sent) {
       return res.status(200).json({
-        success: true,
         message:
           "A new OTP has been sent to your email. Please check your email to verify your account.",
-        nextStep: "Verify Account",
-        email,
       });
     }
   } catch (error) {
     res.status(500).json({
-      message: "An error occurred. please try again later",
-      success: false,
+      message: "An error occurred. please try again later" + error,
     });
     return;
   }

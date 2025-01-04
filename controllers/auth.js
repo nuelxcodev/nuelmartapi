@@ -8,7 +8,6 @@ const {
 const { sendOTP } = require("./opt.js");
 const user = require("../schemas/user");
 
-
 async function register(req, res) {
   const { username, email, password } = req.body;
 
@@ -35,19 +34,22 @@ async function register(req, res) {
             username,
           });
           if (sent) {
-            return res.status(200).json({
+            res.status(200).json({
               success: true,
               message:
                 "A new OTP has been sent to your email. Please check your email to verify your account.",
               nextStep: "Verify Account",
               email,
             });
+            return;
           } else {
-            return res.status(500).json({
+            res.status(500).json({
               success: false,
               message: "Failed to send OTP. Please try again later.",
             });
+            return;
           }
+          return;
         } catch (error) {
           return res.status(500).json({
             success: false,
