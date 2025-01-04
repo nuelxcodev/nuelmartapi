@@ -1,6 +1,6 @@
 const { Router } = require("express");
 const { register, login, resetpassword} = require('../controllers/auth.js');
-const { OTPverification } = require("../controllers/opt.js");
+const { OTPverification, resendotp } = require("../controllers/opt.js");
 const { checkOutItems } = require("../controllers/stripe.js");
 const { items, getitems } = require("../controllers/items.js");
 
@@ -13,6 +13,7 @@ router.route("/resetpassword").post(resetpassword);
 
 // OTP
 router.route("/Otpverification").post(OTPverification);
+router.route("/resendOTP").post(resendotp);
 
 // items
 router.route("/additem").post(items);

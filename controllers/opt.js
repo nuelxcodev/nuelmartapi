@@ -149,4 +149,38 @@ async function OTPverification(req, res) {
   }
 }
 
-module.exports = { sendOTP, OTPverification };
+async function resendotp(req, res) {
+  const { email } = req.body;
+  if (!email) {
+    res.status(400).json({
+      message: "invail creadentials",
+      success: false,
+    });
+    return;
+  }
+  try {
+    const sent = await sendOTP({
+      email,
+      message: `Dear ${existingUser.username},\n\nYour One-Time Password (OTP) is:`,
+      subject: "Account Verification",
+      username,
+    });
+    if (sent) {
+      return res.status(200).json({
+        success: true,
+        message:
+          "A new OTP has been sent to your email. Please check your email to verify your account.",
+        nextStep: "Verify Account",
+        email,
+      });
+    }
+  } catch (error) {
+    res.status(500).json({
+      message: "An error occurred. please try again later",
+      success: false,
+    });
+    return;
+  }
+}
+
+module.exports = { sendOTP, OTPverification, resendotp };
