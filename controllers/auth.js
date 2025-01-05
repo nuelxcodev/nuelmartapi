@@ -7,6 +7,8 @@ const {
 } = require("../utils/bcryptfunctions.js");
 const { sendOTP } = require("./opt.js");
 const user = require("../schemas/user");
+const jwt = require("jsonwebtoken");
+const { sendMail } = require("../utils/mailer.js");
 
 async function register(req, res) {
   const { username, email, password } = req.body;
@@ -143,7 +145,7 @@ async function login(req, res) {
   }
 }
 
-async function resetpassword(req, res) {
+async function resetpassword_link(req, res) {
   const { email } = req.body;
 
   console.log(email);
@@ -169,14 +171,8 @@ async function resetpassword(req, res) {
       }
     );
 
-    const baseURL = process.env.BASE_URL; // Read the base URL from environment variables
+    const baseURL = process.env.CLEINT_URL; // Read the base URL from environment variables
     const resetLink = `${baseURL}/reset-password?token=${resetToken}`;
-
-    // Send response to client
-    res.status(200).json({
-      message:
-        "A reset option has been sent to your email. Please check to continue.",
-    });
 
     // Email content
     const mailOptions = {
@@ -192,7 +188,13 @@ async function resetpassword(req, res) {
       `,
     };
 
-    await sendMail(mailOptions);
+    const sender = await sendMail(mailOptions);
+    if (sender) {
+      res.status(200).json({
+        message:
+          "A reset option has been sent to your email. Please check to continue.",
+      });
+    }
   } catch (error) {
     console.error("Error sending reset email:", error);
     res
@@ -201,4 +203,42 @@ async function resetpassword(req, res) {
   }
 }
 
-module.exports = { register, login, resetpassword };
+async function resetpassword_validate(req, res) {
+  const { password, token } = req.body;
+
+  if (!(password, token)) {
+    res.status(400).json({
+      message: " invalid credentials",
+    });
+    return;
+  }
+
+  try {
+    const decode = jwt.verify(token, process.env.SECRET_JWT_KEY);
+    const data = decode.id;
+
+    const find_user = await User.findById(data);
+    if (!user) {
+      res.status(404).json({
+        message: "user user found. please creat new user",
+      });
+    }
+    const hashedPassword = await hasher(password);
+    await User.updateOne({ password: hashedPassword });
+    res.status(200).json({
+      message: 'Successfully changed password',
+      nextStep: 'login'
+    })
+  } catch (error) {
+    res.status(500).json({
+      message: " an unexpected error just occured",
+    });
+  }
+}
+
+module.exports = {
+  register,
+  login,
+  resetpassword_link,
+  resetpassword_validate,
+};
