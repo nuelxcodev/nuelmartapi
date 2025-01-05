@@ -13,6 +13,17 @@ const { sendMail } = require("../utils/mailer.js");
 async function register(req, res) {
   const { username, email, password } = req.body;
 
+  const existingUser = await User.findOne({ username: username.trim() });
+
+  if (existingUser) {
+    return res.status(400).json({
+      message: 'Username is not available. Please choose another one.',
+    });
+  }
+  
+  // If no user exists with that username, proceed with registration
+  
+
   // Check if all fields are provided
   if (!(username && email && password)) {
     return res.status(400).json({
@@ -51,7 +62,6 @@ async function register(req, res) {
             });
             return;
           }
-          return;
         } catch (error) {
           return res.status(500).json({
             success: false,
