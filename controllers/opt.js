@@ -18,7 +18,7 @@ async function OTPgenerator() {
 }
 
 // send OTP
-async function sendOTP({ email, subject, message, duration = 2, username }) {
+async function sendOTP({ email, subject, message, duration = 2 }) {
   try {
     // Validate inputs
     if (!(email && subject && message)) {
@@ -71,18 +71,17 @@ async function sendOTP({ email, subject, message, duration = 2, username }) {
         throw new Error("An active OTP already exists for this email.");
       }
       // Delete expired OTPs
-      await OTP.deleteMany({ email });
-      return;
+      await OTP.deleteMany({ email, expiresAt: { $lt: Date.now() } }); // Only delete expired OTPs
     }
 
     // Send email and save new OTP
     await sendMail(mailOptions);
     const hashedOTP = await hasher(generatedOTP.toString());
     await OTP.create({
-      email,
-      otp: hashedOTP,
+      email,          // Only store email in OTP collection
+      otp: hashedOTP,  // Store the hashed OTP
       createdAt: Date.now(),
-      expiresAt: Date.now() + 60000 * duration,
+      expiresAt: Date.now() + 60000 * duration,  // Set expiration time
     });
 
     return {
@@ -94,6 +93,7 @@ async function sendOTP({ email, subject, message, duration = 2, username }) {
     throw new Error(error.message || "Failed to send OTP.");
   }
 }
+
 
 async function OTPverification(req, res) {
   try {
@@ -107,21 +107,21 @@ async function OTPverification(req, res) {
     }
 
     // Find the OTP record for the email
-    const chechotp = await OTP.findOne({ email });
-    if (!chechotp) {
+    const checkotp = await OTP.findOne({ email });
+    if (!checkotp) {
       return res
         .status(404)
         .json({ message: "No user with this email was found" });
     }
 
     // Check if the OTP is expired
-    const isexpired = checkexpiredOTP(chechotp);
+    const isexpired = checkexpiredOTP(checkotp);
     if (isexpired) {
       return res.status(400).json({ message: "OTP has expired" });
     }
 
     // Validate the provided OTP
-    const validateotp = await comparer(otp, chechotp.otp);
+    const validateotp = await comparer(otp, checkotp.otp);
     if (!validateotp) {
       return res.status(401).json({ message: "Invalid OTP" });
     }
@@ -153,7 +153,7 @@ async function resendotp(req, res) {
   const { email } = req.body;
   if (!email) {
     res.status(400).json({
-      message: "invail creadentials",
+      message: "Invalid credentials",
       success: false,
     });
     return;
@@ -172,7 +172,7 @@ async function resendotp(req, res) {
     }
   } catch (error) {
     res.status(500).json({
-      message: "An error occurred. please try again later" + error,
+      message: "An error occurred. Please try again later.",
     });
     return;
   }

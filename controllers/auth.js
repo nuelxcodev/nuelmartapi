@@ -6,23 +6,11 @@ const {
   checkexpiredOTP,
 } = require("../utils/bcryptfunctions.js");
 const { sendOTP } = require("./opt.js");
-const user = require("../schemas/user");
 const jwt = require("jsonwebtoken");
 const { sendMail } = require("../utils/mailer.js");
 
 async function register(req, res) {
   const { username, email, password } = req.body;
-
-  const existingUser = await User.findOne({ username: username.trim() });
-
-  if (existingUser) {
-    return res.status(400).json({
-      message: 'Username is not available. Please choose another one.',
-    });
-  }
-  
-  // If no user exists with that username, proceed with registration
-  
 
   // Check if all fields are provided
   if (!(username && email && password)) {
@@ -33,34 +21,39 @@ async function register(req, res) {
   }
 
   try {
-    // Check if the user already exists
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ username: username.trim() });
 
     if (existingUser) {
-      if (!existingUser.token) {
+      return res.status(400).json({
+        message: 'Username is not available. Please choose another one.',
+      });
+    }
+
+    // Check if the user already exists with the email
+    const userWithEmail = await User.findOne({ email });
+
+    if (userWithEmail) {
+      if (!userWithEmail.token) {
         // Generate and send a new OTP for account verification
         try {
           const sent = await sendOTP({
             email,
-            message: `Dear ${existingUser.username},\n\nYour One-Time Password (OTP) is:`,
+            message: `Dear ${email},\n\nYour One-Time Password (OTP) is:`,
             subject: "Account Verification",
-            username,
           });
           if (sent) {
-            res.status(200).json({
+            return res.status(200).json({
               success: true,
               message:
                 "A new OTP has been sent to your email. Please check your email to verify your account.",
               nextStep: "Verify Account",
               email,
             });
-            return;
           } else {
-            res.status(500).json({
+            return res.status(500).json({
               success: false,
               message: "Failed to send OTP. Please try again later.",
             });
-            return;
           }
         } catch (error) {
           return res.status(500).json({
@@ -90,7 +83,7 @@ async function register(req, res) {
     // Send OTP to the new user
     const sent = await sendOTP({
       email,
-      message: `Dear ${username},\n\nThank you for using our service. Please verify your account using the One-Time Password (OTP) below:`,
+      message: `Dear ${email},\n\nThank you for using our service. Please verify your account using the One-Time Password (OTP) below:`,
       subject: "Account Verification",
     });
     if (sent) {
@@ -101,7 +94,6 @@ async function register(req, res) {
         email,
       });
     } else {
-      // Handle case where OTP was not successfully sent
       return res.status(500).json({
         success: false,
         message: "Failed to send OTP. Please try again later.",
@@ -120,37 +112,32 @@ async function register(req, res) {
 async function login(req, res) {
   const { email, password } = req.body;
   if (!(email && password)) {
-    res.status(400).json({ message: "Missing credentials" });
+    return res.status(400).json({ message: "Missing credentials" });
   }
   try {
     const user = await User.findOne({ email });
     if (!user) {
-      res.status(400).json({ message: "user does not exist" });
-      return;
+      return res.status(400).json({ message: "User does not exist" });
     }
-    comparer(password, user.password)
-      .then(async () => {
-        if (user.token) {
-          res.status(200).json({ token: user.token });
-          console.log("ok");
-          return;
-        } else {
-          res.status(400).json("user does not exist");
-          await User.deleteOne({ email });
-          console.log("delected");
-        }
-      })
-      .catch((error) => {
-        res.status(400).json({
-          massege: "error occurred",
-          error,
-        });
-        return;
+
+    // Check the password
+    try {
+      await comparer(password, user.password);
+      if (user.token) {
+        return res.status(200).json({ token: user.token });
+      } else {
+        return res.status(400).json("User does not exist");
+      }
+    } catch (error) {
+      return res.status(400).json({
+        message: "Error occurred while comparing passwords.",
+        error,
       });
+    }
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: "An error occurred during sigIn. Please try again later.",
+      message: "An error occurred during sign-in. Please try again later.",
     });
   }
 }
@@ -158,33 +145,27 @@ async function login(req, res) {
 async function resetpassword_link(req, res) {
   const { email } = req.body;
 
-  console.log(email);
-
   if (!email) {
-    res.status(400).json({ message: "Please provide a valid email address." });
-    return;
+    return res.status(400).json({ message: "Please provide a valid email address." });
   }
 
   try {
     const userFound = await User.findOne({ email });
     if (!userFound) {
-      res.status(404).json({ message: "No user with this email was found." });
-      return;
+      return res.status(404).json({ message: "No user with this email was found." });
     }
 
     // Generate reset link or token
     const resetToken = jwt.sign(
       { id: userFound._id },
       process.env.SECRET_JWT_KEY,
-      {
-        expiresIn: "1h",
-      }
+      { expiresIn: "1h" }
     );
 
-    const baseURL = process.env.CLEINT_URL; // Read the base URL from environment variables
+    const baseURL = process.env.CLEINT_URL;
     const resetLink = `${baseURL}/reset-password?token=${resetToken}`;
 
-    // Email content
+    // Send reset link via email
     const mailOptions = {
       from: process.env.MAILER_EMAIL,
       to: email,
@@ -200,48 +181,45 @@ async function resetpassword_link(req, res) {
 
     const sender = await sendMail(mailOptions);
     if (sender) {
-      res.status(200).json({
-        message:
-          "A reset option has been sent to your email. Please check to continue.",
+      return res.status(200).json({
+        message: "A reset option has been sent to your email. Please check to continue.",
       });
     }
   } catch (error) {
     console.error("Error sending reset email:", error);
-    res
-      .status(500)
-      .json({ message: "An error occurred. Please try again later." });
+    return res.status(500).json({ message: "An error occurred. Please try again later." });
   }
 }
 
 async function resetpassword_validate(req, res) {
   const { password, token } = req.body;
 
-  if (!(password, token)) {
-    res.status(400).json({
-      message: " invalid credentials",
+  if (!(password && token)) {
+    return res.status(400).json({
+      message: "Invalid credentials",
     });
-    return;
   }
 
   try {
-    const decode = jwt.verify(token, process.env.SECRET_JWT_KEY);
-    const data = decode.id;
+    const decoded = jwt.verify(token, process.env.SECRET_JWT_KEY);
+    const userId = decoded.id;
 
-    const find_user = await User.findById(data);
-    if (!user) {
-      res.status(404).json({
-        message: "user user found. please creat new user",
+    const find_user = await User.findById(userId);
+    if (!find_user) {
+      return res.status(404).json({
+        message: "User not found. Please create a new user.",
       });
     }
+
     const hashedPassword = await hasher(password);
-    await User.updateOne({ password: hashedPassword });
-    res.status(200).json({
+    await User.updateOne({ _id: userId }, { password: hashedPassword });
+    return res.status(200).json({
       message: 'Successfully changed password',
-      nextStep: 'login'
-    })
+      nextStep: 'Login',
+    });
   } catch (error) {
-    res.status(500).json({
-      message: " an unexpected error just occured",
+    return res.status(500).json({
+      message: "An unexpected error occurred.",
     });
   }
 }
