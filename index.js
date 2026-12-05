@@ -71,7 +71,7 @@ async function startServer() {
   try {
     app.listen(config.port, () => 
       {
-      console.log(`Server is running on PORT ${config.port}`));
+      console.log(`Server is running on PORT ${config.port}`);
     awaits Dbconnection();
     console.log("Database connected successfully");
   }
