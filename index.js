@@ -69,7 +69,7 @@ app.use((err, req, res, next) => {
 
 async function startServer() {
   try {
-    awaits Dbconnection();
+    await Dbconnection();
     console.log("Database connected successfully");
     app.listen(config.port, () => console.log(`Server is running on PORT ${config.port}`));  
 } catch (error) {
