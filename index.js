@@ -69,10 +69,13 @@ app.use((err, req, res, next) => {
 
 async function startServer() {
   try {
-    await Dbconnection();
+    app.listen(config.port, () => 
+      {
+      console.log(`Server is running on PORT ${config.port}`));
+    awaits Dbconnection();
     console.log("Database connected successfully");
-    app.listen(config.port, () => console.log(`Server is running on PORT ${config.port}`));
-  } catch (error) {
+  }
+} catch (error) {
     console.error("Error starting server:", error);
     process.exit(1);
   }
