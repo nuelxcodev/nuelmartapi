@@ -8,6 +8,7 @@ const {
 const { sendOTP } = require("./opt.js");
 const jwt = require("jsonwebtoken");
 const { sendMail } = require("../utils/mailer.js");
+const { signToken, publicUser } = require("../utils/tokens.js");
 
 async function register(req, res) {
   const { username, email, password } = req.body;
@@ -17,6 +18,13 @@ async function register(req, res) {
     return res.status(400).json({
       success: false,
       message: "Missing credentials. Please provide all required fields.",
+    });
+  }
+
+  if (String(password).length < 6) {
+    return res.status(400).json({
+      success: false,
+      message: "Password must be at least 6 characters.",
     });
   }
 
@@ -116,24 +124,21 @@ async function login(req, res) {
   }
   try {
     const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({ message: "User does not exist" });
+    // One generic message for "no such user" and "wrong password" – no account enumeration.
+    const valid = user ? await comparer(String(password), user.password) : false;
+    if (!valid) {
+      return res.status(401).json({ message: "Incorrect email or password." });
     }
-
-    // Check the password
-    try {
-      await comparer(password, user.password);
-      if (user.token) {
-        return res.status(200).json({ token: user.token });
-      } else {
-        return res.status(400).json("User does not exist");
-      }
-    } catch (error) {
-      return res.status(400).json({
-        message: "Error occurred while comparing passwords.",
-        error,
+    // `token` is only set once the e-mail OTP has been verified.
+    if (!user.token) {
+      return res.status(403).json({
+        message: "Please verify your email first – register again with this address to receive a new code.",
       });
     }
+
+    const token = signToken(user);
+    await User.updateOne({ _id: user._id }, { token });
+    return res.status(200).json({ token, user: publicUser(user) });
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -198,6 +203,10 @@ async function resetpassword_validate(req, res) {
     return res.status(400).json({
       message: "Invalid credentials",
     });
+  }
+
+  if (String(password).length < 6) {
+    return res.status(400).json({ message: "Password must be at least 6 characters." });
   }
 
   try {

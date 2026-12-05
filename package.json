@@ -4,8 +4,11 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon node index.js"
+    "start": "node index.js",
+    "dev": "nodemon node index.js",
+    "make-admin": "node scripts/makeAdmin.js",
+    "check-images": "node scripts/normalizeImages.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
   "author": "",
@@ -13,14 +16,22 @@
   "description": "",
   "dependencies": {
     "bcrypt": "^5.1.1",
+    "compression": "^1.7.5",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.9.2",
+    "multer": "^2.0.0",
     "nodemailer": "^6.9.16",
     "nodemon": "^3.1.9",
+    "sharp": "^0.33.5",
     "stripe": "^17.5.0"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

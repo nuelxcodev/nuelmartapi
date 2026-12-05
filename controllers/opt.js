@@ -6,7 +6,7 @@ const {
 const { sendMail } = require("../utils/mailer");
 const OTP = require("../schemas/otpschema");
 const User = require("../schemas/user");
-const jwt = require("jsonwebtoken");
+const { signToken, publicUser } = require("../utils/tokens");
 
 // OTP generator
 async function OTPgenerator() {
@@ -132,16 +132,18 @@ async function OTPverification(req, res) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // Generate a JWT token and update the user
-    const token = jwt.sign({ email }, process.env.SECRET_JWT_KEY, {
-      expiresIn: "1d", // Token valid for 1 day
-    });
+    // Issue a session token and mark the account as verified
+    const token = signToken(unverifieduser);
     await unverifieduser.updateOne({ token });
+
+    // A used OTP must not be replayable
+    await OTP.deleteMany({ email });
 
     // Respond with success
     return res.status(200).json({
       message: "User verified successfully",
       token,
+      user: publicUser(unverifieduser),
     });
   } catch (error) {
     console.error("Error during OTP verification:", error);
